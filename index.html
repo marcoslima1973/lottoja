@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Loterias — Análise & Palpites</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E1526;
+    --panel:#151F36;
+    --panel-2:#1B2740;
+    --line:#2A3654;
+    --paper:#F3EEDD;
+    --paper-2:#E9E1C7;
+    --gold:#E8B33D;
+    --gold-deep:#B8842A;
+    --coral:#FF6B52;
+    --teal:#3FBFA6;
+    --text:#EDEBE3;
+    --muted:#8B93A8;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+    --font-body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{overflow-x:hidden;}
+  body{
+    margin:0;
+    overflow-x:hidden;
+    background:
+      radial-gradient(ellipse at 20% -10%, #1c2947 0%, transparent 55%),
+      radial-gradient(ellipse at 100% 0%, #17203a 0%, transparent 50%),
+      var(--ink);
+    color:var(--text);
+    font-family:var(--font-body);
+    padding:28px 18px 80px;
+    min-height:100vh;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  /* ---------- Header ---------- */
+  header{margin-bottom:28px;}
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+    display:flex;align-items:center;gap:8px;
+  }
+  .eyebrow::before{content:'●';color:var(--coral);font-size:9px;}
+  h1{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:clamp(28px,4.2vw,42px);
+    margin:8px 0 6px;
+    letter-spacing:-.01em;
+  }
+  header p{color:var(--muted);margin:0;font-size:15px;max-width:640px;line-height:1.5;}
+
+  /* ---------- Game selector ---------- */
+  .games{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+    gap:10px;
+    margin:22px 0;
+  }
+  .game-btn{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:14px 12px;
+    cursor:pointer;
+    text-align:left;
+    color:var(--text);
+    transition:.15s ease;
+    font-family:var(--font-body);
+  }
+  .game-btn:hover{border-color:var(--gold-deep);transform:translateY(-1px);}
+  .game-btn.active{
+    background:linear-gradient(160deg,#26314f,var(--panel-2));
+    border-color:var(--gold);
+    box-shadow:0 0 0 1px var(--gold) inset;
+  }
+  .game-btn .nm{font-family:var(--font-display);font-weight:600;font-size:15px;}
+  .game-btn .sub{font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:3px;}
+
+  .note-box{
+    font-size:12.5px;color:var(--muted);
+    border-left:2px solid var(--line);
+    padding-left:10px;margin:14px 0 24px;
+    font-family:var(--font-mono);
+  }
+
+  /* ---------- Panels ---------- */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px;
+    margin-bottom:20px;
+  }
+  .panel h2{
+    font-family:var(--font-display);
+    font-size:17px;font-weight:600;margin:0 0 4px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .panel h2 .tag{
+    font-family:var(--font-mono);font-size:10px;color:var(--ink);
+    background:var(--gold);padding:2px 7px;border-radius:20px;font-weight:600;
+  }
+  .panel .desc{color:var(--muted);font-size:13px;margin:0 0 16px;}
+
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:6px;min-width:150px;}
+  .field label{font-size:12px;color:var(--muted);font-family:var(--font-mono);}
+  .field input[type=number]{
+    background:var(--ink);border:1px solid var(--line);color:var(--text);
+    padding:11px 12px;border-radius:8px;font-family:var(--font-mono);font-size:16px;width:100%;
+  }
+  .field input:focus{outline:none;border-color:var(--gold);}
+
+  button.primary{
+    background:var(--gold);color:#241804;border:none;border-radius:8px;
+    padding:11px 20px;font-weight:600;font-family:var(--font-display);
+    font-size:14px;cursor:pointer;transition:.15s;
+  }
+  button.primary:hover{background:#f2c15a;}
+  button.primary:disabled{opacity:.45;cursor:not-allowed;}
+  button.ghost{
+    background:transparent;border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;font-family:var(--font-body);
+  }
+  button.ghost:hover{border-color:var(--gold-deep);}
+
+  /* fixed dezenas grid */
+  .fix-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:6px;margin-top:10px;max-width:640px;}
+  .fix-cell{
+    aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    border:1px solid var(--line);border-radius:6px;font-family:var(--font-mono);
+    font-size:12px;cursor:pointer;background:var(--ink);color:var(--muted);transition:.1s;
+  }
+  .fix-cell:hover{border-color:var(--gold-deep);}
+  .fix-cell.on{background:var(--gold);border-color:var(--gold);color:#241804;font-weight:700;}
+  .fix-count{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:8px;}
+
+  /* status */
+  #status{font-family:var(--font-mono);font-size:12.5px;color:var(--teal);min-height:18px;margin-top:12px;white-space:pre-wrap;}
+  #status.err{color:var(--coral);}
+
+  /* fallback import */
+  textarea{
+    width:100%;background:var(--ink);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:10px;font-family:var(--font-mono);font-size:16px;min-height:90px;
+  }
+  details summary{cursor:pointer;color:var(--muted);font-size:12.5px;font-family:var(--font-mono);margin-top:14px;}
+  details[open] summary{color:var(--gold);}
+
+  /* ---------- Ball grid (signature) ---------- */
+  .volante{
+    background:var(--paper);
+    border-radius:10px;
+    padding:18px;
+    color:#241804;
+  }
+  .volante-title{
+    font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    color:#7a6a3f;margin-bottom:10px;border-bottom:1px dashed #b8a97a;padding-bottom:8px;
+  }
+  .ball-grid{
+    display:grid;gap:6px;
+  }
+  .ball{
+    position:relative;
+    aspect-ratio:1;
+    border:1.5px solid #cabf95;
+    border-radius:5px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-mono);font-weight:600;font-size:11.5px;
+    background:var(--paper-2);color:#241804;
+    overflow:hidden;
+  }
+  .ball .x{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-display);font-size:20px;font-weight:700;color:#a8291f;opacity:.85;
+    transform:rotate(-6deg);pointer-events:none;
+  }
+  .legend{display:flex;gap:14px;align-items:center;margin-top:12px;font-family:var(--font-mono);font-size:11px;color:#7a6a3f;flex-wrap:wrap;}
+  .legend .sw{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:-3px;margin-right:5px;border:1px solid #cabf95;}
+
+  /* stats grid */
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px;}
+  .stat-card{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
+  .stat-card .lbl{font-family:var(--font-mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .stat-card .val{font-family:var(--font-display);font-size:22px;font-weight:700;margin-top:4px;}
+  .stat-card .sub2{font-size:11.5px;color:var(--muted);margin-top:3px;}
+
+  .list-block{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .chip{
+    font-family:var(--font-mono);font-size:12px;background:var(--panel-2);
+    border:1px solid var(--line);padding:4px 9px;border-radius:20px;color:var(--text);
+  }
+  .chip.hot{border-color:var(--gold-deep);color:var(--gold);}
+  .chip.cold{border-color:#7a3c30;color:var(--coral);}
+
+  /* palpites */
+  .tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:16px;}
+  .ticket{
+    background:var(--paper);color:#241804;border-radius:10px;padding:16px;
+    position:relative;border:1px solid #cabf95;
+  }
+  .ticket::before{
+    content:'';position:absolute;top:0;left:0;right:0;height:5px;
+    background:repeating-linear-gradient(90deg,var(--coral) 0 8px, transparent 8px 16px);
+    border-radius:10px 10px 0 0;
+  }
+  .ticket .tnum{font-family:var(--font-mono);font-size:10.5px;color:#8a7a4a;letter-spacing:.05em;text-transform:uppercase;}
+  .ticket .tdez{
+    display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;
+  }
+  .ticket .d{
+    font-family:var(--font-mono);font-weight:700;font-size:14px;
+    background:#241804;color:var(--gold);
+    width:32px;height:32px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .ticket .d.fixed{background:var(--coral);color:#fff;}
+  .ticket .d.repeated{background:var(--teal);color:#0E1526;}
+  .ticket .meta{font-family:var(--font-mono);font-size:11px;color:#5c4f2d;display:flex;gap:12px;flex-wrap:wrap;border-top:1px dashed #cabf95;padding-top:8px;}
+  .copy-all{margin-top:14px;}
+
+  /* strategy checkin */
+  .ticket .checkin-badge{
+    position:absolute;top:14px;right:14px;
+    font-family:var(--font-mono);font-size:10.5px;font-weight:700;
+    padding:3px 8px;border-radius:20px;
+  }
+  .checkin-badge.good{background:rgba(63,191,166,.18);color:#1f7a68;}
+  .checkin-badge.warn{background:rgba(232,179,61,.22);color:#8a5a10;}
+  .checkin-badge.bad{background:rgba(255,107,82,.18);color:#a8291f;}
+  .checkin-list{margin-top:10px;border-top:1px dashed #cabf95;padding-top:8px;display:flex;flex-direction:column;gap:4px;}
+  .checkin-item{font-family:var(--font-mono);font-size:10.5px;color:#5c4f2d;display:flex;gap:6px;align-items:flex-start;}
+  .checkin-item .ic{flex-shrink:0;}
+  .checkin-item.ok .ic{color:#2a8f6f;}
+  .checkin-item.fail .ic{color:#c1432f;}
+
+  /* saved palpites tab */
+  .batch-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;}
+  .batch-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
+  .batch-head .bh-title{font-family:var(--font-display);font-weight:600;font-size:16px;}
+  .batch-head .bh-sub{font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:3px;}
+  .batch-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .batch-actions input[type=number]{width:110px;background:var(--ink);border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:8px;font-family:var(--font-mono);font-size:16px;}
+  .batch-conf{font-family:var(--font-mono);font-size:11.5px;color:var(--teal);margin-top:8px;}
+  .saved-tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px;}
+  .saved-ticket{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px;}
+  .saved-ticket .std{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0;}
+  .saved-ticket .std .d{font-family:var(--font-mono);font-weight:700;font-size:12px;background:var(--ink);color:var(--gold);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .saved-ticket .std .d.hit{background:var(--teal);color:#0E1526;}
+  .saved-ticket .acertos{font-family:var(--font-mono);font-size:12px;color:var(--gold);margin-top:4px;font-weight:700;}
+  .saved-ticket .adherence{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);margin-top:4px;}
+
+  footer{margin-top:30px;color:var(--muted);font-size:12px;font-family:var(--font-mono);text-align:center;}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex;gap:8px;margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:0;}
+  .tab-btn{
+    background:transparent;border:none;color:var(--muted);
+    font-family:var(--font-display);font-weight:600;font-size:14px;
+    padding:10px 4px;cursor:pointer;position:relative;margin-right:14px;
+  }
+  .tab-btn::after{
+    content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:transparent;
+  }
+  .tab-btn.active{color:var(--text);}
+  .tab-btn.active::after{background:var(--gold);}
+
+  /* ---------- Results grid ---------- */
+  .results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:16px;}
+  .result-card{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:16px;
+  }
+  .result-card .rc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+  .result-card .rc-nome{font-family:var(--font-display);font-weight:600;font-size:15px;}
+  .result-card .rc-conc{font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:2px;}
+  .badge{
+    font-family:var(--font-mono);font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:20px;
+    text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;
+  }
+  .badge.acum{background:rgba(255,107,82,.16);color:var(--coral);border:1px solid rgba(255,107,82,.35);}
+  .badge.premiado{background:rgba(63,191,166,.16);color:var(--teal);border:1px solid rgba(63,191,166,.35);}
+  .result-card .rc-dezenas{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0;}
+  .result-card .rc-dezenas .d{
+    font-family:var(--font-mono);font-weight:700;font-size:12.5px;
+    background:var(--ink);color:var(--gold);width:28px;height:28px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .result-card .rc-sorteio-lbl{font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;margin-top:8px;}
+  .result-card .rc-prize{
+    border-top:1px dashed var(--line);margin-top:10px;padding-top:10px;
+  }
+  .result-card .rc-prize .lbl{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);text-transform:uppercase;}
+  .result-card .rc-prize .val{font-family:var(--font-display);font-size:19px;font-weight:700;color:var(--gold);margin-top:2px;}
+  .result-card .rc-prize .sub{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .result-card.loading{opacity:.5;}
+  .result-card .rc-err{color:var(--coral);font-size:12px;font-family:var(--font-mono);}
+
+  @media (max-width:640px){
+    body{padding:18px 12px 70px;}
+    .wrap{max-width:100%;}
+    h1{font-size:24px;}
+    header p{font-size:13.5px;}
+
+    .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;}
+    .tab-btn{white-space:nowrap;font-size:13px;padding:8px 2px;margin-right:16px;}
+
+    .panel{padding:16px;border-radius:12px;}
+    .panel h2{font-size:15.5px;}
+
+    .games{grid-template-columns:repeat(2,1fr);gap:8px;}
+    .game-btn{padding:11px 10px;}
+    .game-btn .nm{font-size:13.5px;}
+    .game-btn .sub{font-size:10px;}
+
+    .row{flex-direction:column;align-items:stretch;gap:12px;}
+    .row .field{min-width:0;width:100%;}
+    .row button.primary,.row button.ghost{width:100%;text-align:center;padding:13px 16px;}
+
+    .volante{padding:12px;}
+    .ball-grid{gap:4px;}
+    .ball{font-size:9.5px;border-radius:4px;}
+    .ball .x{font-size:15px;}
+
+    .fix-grid{grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:5px;}
+    .fix-cell{font-size:10.5px;}
+
+    .stat-grid{grid-template-columns:1fr 1fr;gap:10px;}
+    .stat-card{padding:12px;}
+    .stat-card .val{font-size:18px;}
+
+    .tickets{grid-template-columns:1fr;}
+    .results-grid{grid-template-columns:1fr;}
+
+    .ticket .d,.result-card .rc-dezenas .d{width:30px;height:30px;font-size:12.5px;}
+
+    button.primary,button.ghost{padding:12px 18px;font-size:14px;}
+
+    .fix-count,#status,#statusResultados{font-size:11.5px;}
+
+    .batch-head{flex-direction:column;align-items:stretch;}
+    .batch-actions{width:100%;}
+    .batch-actions input[type=number]{flex:1;min-width:0;}
+    .saved-tickets{grid-template-columns:1fr 1fr;}
+    .ticket .checkin-badge{position:static;display:inline-block;margin-bottom:8px;}
+  }
+
+  @media (max-width:380px){
+    .games{grid-template-columns:1fr 1fr;}
+    .stat-grid{grid-template-columns:1fr;}
+    .ball{font-size:8.5px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Painel Caixa</div>
+    <h1>Análise de Loterias & Gerador de Palpites</h1>
+    <p>Escolha uma loteria, busque os concursos anteriores direto da Caixa, veja os padrões estatísticos no volante e gere seus palpites — com dezenas fixas se quiser.</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" id="tabBtnAnalise">Análise & Palpites</button>
+    <button class="tab-btn" id="tabBtnResultados">Últimos resultados</button>
+    <button class="tab-btn" id="tabBtnSalvos">Meus palpites</button>
+  </nav>
+
+  <div id="tabAnalise">
+  <div class="games" id="gameSelector"></div>
+  <div class="note-box" id="gameNote"></div>
+
+  <!-- CONFIG PANEL -->
+  <section class="panel">
+    <h2>1. Buscar concursos <span class="tag" id="selGameTag">—</span></h2>
+    <p class="desc">Informe quantos concursos anteriores (mais recentes) devem entrar na análise. Busca direto na API da Caixa.</p>
+    <div class="row">
+      <div class="field">
+        <label for="qtdConcursos">Concursos a analisar</label>
+        <input type="number" id="qtdConcursos" value="50" min="10" max="500">
+      </div>
+      <button class="primary" id="btnBuscar">Buscar e analisar</button>
+      <button class="ghost" id="btnLimpar">Limpar</button>
+    </div>
+    <div id="status"></div>
+
+    <details>
+      <summary>A busca falhou? Importar resultados manualmente</summary>
+      <p style="font-size:12.5px;color:var(--muted);margin:8px 0;">
+        Se a API da Caixa estiver bloqueando o acesso direto do navegador (CORS), cole abaixo um resultado por linha, no formato:
+        <br><code style="color:var(--teal)">concurso;dezena,dezena,dezena,...</code>
+        <br>Ex: <code style="color:var(--teal)">2820;03,11,22,34,45,58</code>
+      </p>
+      <textarea id="manualImport" placeholder="2820;03,11,22,34,45,58&#10;2819;02,09,18,27,39,51&#10;..."></textarea>
+      <button class="ghost" id="btnImportar" style="margin-top:8px;">Usar dados importados</button>
+    </details>
+  </section>
+
+  <!-- ANALYSIS PANEL -->
+  <section class="panel" id="analysisPanel" style="display:none;">
+    <h2>2. Painel estatístico</h2>
+    <p class="desc" id="analysisDesc"></p>
+
+    <div class="volante">
+      <div class="volante-title" id="volanteTitle">Mapa de frequência (volante)</div>
+      <div class="ball-grid" id="ballGrid"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="stat-grid" id="statGrid"></div>
+
+    <div style="margin-top:16px;">
+      <div class="field"><label>Dezenas mais quentes (maior frequência)</label></div>
+      <div class="list-block" id="hotList"></div>
+    </div>
+    <div style="margin-top:14px;">
+      <div class="field"><label>Dezenas mais atrasadas (sem sair há mais tempo)</label></div>
+      <div class="list-block" id="coldList"></div>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div class="field"><label id="cicloLabel">Ciclo atual — dezenas que faltam sair para fechar o ciclo</label></div>
+      <div class="list-block" id="cicloList"></div>
+    </div>
+    <div style="margin-top:14px;">
+      <div class="field"><label id="repeatLabel">Dezenas repetidas entre os 2 últimos concursos analisados</label></div>
+      <div class="list-block" id="repeatList"></div>
+    </div>
+  </section>
+
+  <!-- PALPITES PANEL -->
+  <section class="panel" id="palpitesPanel" style="display:none;">
+    <h2>3. Gerar palpites</h2>
+    <p class="desc">Fixe dezenas que você quer garantir em todo palpite (opcional) e diga quantos jogos gerar. O restante das dezenas é escolhido por um score que combina frequência, atraso e o perfil histórico de soma / pares-ímpares dos concursos analisados.</p>
+
+    <div class="field" style="margin-bottom:6px;">
+      <label>Fixar dezenas (clique para marcar/desmarcar)</label>
+    </div>
+    <div class="fix-grid" id="fixGrid"></div>
+    <div class="fix-count" id="fixCount"></div>
+
+    <div class="row" style="margin-top:18px;">
+      <div class="field">
+        <label for="qtdPalpites">Quantidade de palpites</label>
+        <input type="number" id="qtdPalpites" value="5" min="1" max="50">
+      </div>
+      <div class="field">
+        <label for="qtdRepete">Repetir do último concurso</label>
+        <input type="number" id="qtdRepete" value="0" min="0" max="20">
+      </div>
+      <button class="primary" id="btnGerar">Gerar palpites</button>
+      <button class="ghost" id="btnSalvarPrefs">Salvar dezenas fixas</button>
+    </div>
+    <div class="fix-count" id="repeteInfo"></div>
+
+    <div class="tickets" id="tickets"></div>
+    <div class="row" style="margin-top:14px;">
+      <button class="ghost" id="btnCopiar" style="display:none;">Copiar todos os palpites</button>
+      <button class="primary" id="btnSalvarPalpites" style="display:none;">Salvar estes palpites</button>
+    </div>
+    <div id="salvarStatus" style="font-family:var(--font-mono);font-size:12px;color:var(--teal);margin-top:8px;"></div>
+  </section>
+
+  <footer>Fonte dos dados: API pública da Caixa (servicebus2.caixa.gov.br). Loterias são jogos de azar — estatística histórica não garante resultado futuro.</footer>
+  </div>
+
+  <div id="tabResultados" style="display:none;">
+    <section class="panel">
+      <h2>Últimos resultados & prêmio estimado</h2>
+      <p class="desc">Resultado mais recente de cada loteria, se acumulou ou não, e a estimativa de prêmio para o próximo concurso.</p>
+      <div class="row">
+        <button class="primary" id="btnAtualizarResultados">Atualizar resultados</button>
+      </div>
+      <div id="statusResultados" style="font-family:var(--font-mono);font-size:12.5px;color:var(--teal);min-height:18px;margin-top:12px;"></div>
+      <div class="results-grid" id="resultsGrid"></div>
+    </section>
+    <footer>Fonte dos dados: API pública da Caixa (servicebus2.caixa.gov.br). Valores estimados podem mudar até o sorteio.</footer>
+  </div>
+
+  <div id="tabSalvos" style="display:none;">
+    <section class="panel">
+      <h2>Palpites salvos</h2>
+      <p class="desc">Palpites que você gerou e salvou, com o checkin de aderência à estratégia e a conferência contra o resultado oficial quando o concurso sair.</p>
+      <div id="salvosEmpty" style="display:none;color:var(--muted);font-size:13px;font-family:var(--font-mono);">Nenhum palpite salvo ainda. Gere palpites na aba "Análise & Palpites" e clique em "Salvar estes palpites".</div>
+      <div id="salvosList"></div>
+    </section>
+    <footer>Os palpites salvos ficam guardados apenas na sua conta, de forma privada.</footer>
+  </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------
+// CONFIG
+// ---------------------------------------------------------------
+const LOTERIAS = {
+  megasena:  {nome:'Mega-Sena',   slug:'megasena',  qtd:6,  min:1, max:60, cols:10},
+  lotofacil: {nome:'Lotofácil',   slug:'lotofacil', qtd:15, min:1, max:25, cols:5},
+  quina:     {nome:'Quina',       slug:'quina',     qtd:5,  min:1, max:80, cols:10},
+  lotomania: {nome:'Lotomania',   slug:'lotomania', qtd:20, min:0, max:99, cols:10, pad:2},
+  timemania: {nome:'Timemania',   slug:'timemania', qtd:7,  min:1, max:80, cols:10},
+  diadesorte:{nome:'Dia de Sorte',slug:'diadesorte',qtd:7,  min:1, max:31, cols:7},
+  supersete: {nome:'Super Sete',  slug:'supersete',  qtd:7,  min:0, max:9,  cols:10, columnsGame:true},
+  duplasena: {nome:'Dupla-Sena',  slug:'duplasena', qtd:6,  min:1, max:50, cols:10, doubleDraw:true}
+};
+
+let currentGame = 'megasena';
+let draws = []; // array of arrays of numbers (sorted), most recent first
+let fixedSet = new Set();
+
+const el = id => document.getElementById(id);
+const avg = arr => arr.reduce((a,b)=>a+b,0)/(arr.length||1);
+let lastKnownConcurso = null; // número do concurso mais recente conhecido pra loteria atual
+let memoryBatches = null; // fallback em memória (só dura a sessão) caso o storage persistente falhe
+
+// ---------------------------------------------------------------
+// UI: game selector
+// ---------------------------------------------------------------
+function renderGameSelector(){
+  const wrap = el('gameSelector');
+  wrap.innerHTML = '';
+  Object.entries(LOTERIAS).forEach(([key,g])=>{
+    const b = document.createElement('button');
+    b.className = 'game-btn' + (key===currentGame ? ' active':'');
+    b.innerHTML = `<div class="nm">${g.nome}</div><div class="sub">${g.qtd} dezenas · ${String(g.min).padStart(g.pad||1,'0')}–${g.max}</div>`;
+    b.onclick = ()=>{ selectGame(key); };
+    wrap.appendChild(b);
+  });
+  el('gameNote').textContent = 'Na Dupla-Sena, os dois sorteios de cada concurso (1º e 2º) entram como dois resultados separados na análise.';
+}
+
+function selectGame(key){
+  currentGame = key;
+  draws = [];
+  fixedSet = new Set();
+  lastKnownConcurso = null;
+  el('analysisPanel').style.display = 'none';
+  el('palpitesPanel').style.display = 'none';
+  el('status').textContent = '';
+  el('status').className = '';
+  el('selGameTag').textContent = LOTERIAS[key].nome;
+  renderGameSelector();
+  loadPrefs();
+}
+
+// ---------------------------------------------------------------
+// FETCH
+// ---------------------------------------------------------------
+function setStatus(msg, isErr){
+  el('status').textContent = msg;
+  el('status').className = isErr ? 'err' : '';
+}
+
+async function fetchJson(url){
+  const res = await fetch(url, {headers:{'Accept':'application/json'}});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  return res.json();
+}
+
+async function fetchLatestConcurso(slug){
+  const direct = `https://servicebus2.caixa.gov.br/portaldeloterias/api/${slug}`;
+  try{
+    const data = await fetchJson(direct);
+    return {num: data.numero || data.concurso, viaProxy:false};
+  }catch(e){
+    const proxied = `https://api.allorigins.win/raw?url=${encodeURIComponent(direct)}`;
+    const data = await fetchJson(proxied);
+    return {num: data.numero || data.concurso, viaProxy:true};
+  }
+}
+
+async function fetchLatestFull(slug){
+  const direct = `https://servicebus2.caixa.gov.br/portaldeloterias/api/${slug}`;
+  try{
+    return await fetchJson(direct);
+  }catch(e){
+    const proxied = `https://api.allorigins.win/raw?url=${encodeURIComponent(direct)}`;
+    return await fetchJson(proxied);
+  }
+}
+
+function firstDefined(obj, keys){
+  for(const k of keys){ if(obj[k]!==undefined && obj[k]!==null && obj[k]!=='') return obj[k]; }
+  return null;
+}
+
+function fmtBRL(n){
+  if(n===null || n===undefined || isNaN(n)) return null;
+  return Number(n).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+}
+
+function parseLatestResult(data, g){
+  const concurso = firstDefined(data, ['numero','concurso']);
+  const dataApuracao = firstDefined(data, ['dataApuracao','data']);
+  const sorteios = extractDezenas(data, g) || [];
+  const acumulado = !!firstDefined(data, ['acumulado','acumulou']);
+  const valorEstimado = firstDefined(data, ['valorEstimadoProximoConcurso']);
+  const dataProximo = firstDefined(data, ['dataProximoConcurso']);
+  const proxConcurso = firstDefined(data, ['numeroConcursoProximo','proximoConcurso']);
+
+  const premiacoesRaw = firstDefined(data, ['listaRateioPremio','premiacoes']) || [];
+  const faixaPrincipal = premiacoesRaw[0] || null;
+  let ganhadores = null, valorPremioFaixa = null, descFaixa = null;
+  if(faixaPrincipal){
+    ganhadores = firstDefined(faixaPrincipal, ['numeroDeGanhadores','ganhadores']);
+    valorPremioFaixa = firstDefined(faixaPrincipal, ['valorPremio','premio']);
+    descFaixa = firstDefined(faixaPrincipal, ['descricaoFaixa','descricao','acertos']);
+  }
+
+  return {
+    concurso, dataApuracao, sorteios, acumulado,
+    valorEstimado, dataProximo, proxConcurso,
+    ganhadores, valorPremioFaixa, descFaixa
+  };
+}
+
+function pickArray(data, candidates){
+  for(const k of candidates){
+    if(Array.isArray(data[k]) && data[k].length) return data[k];
+  }
+  return null;
+}
+
+function toNums(raw){
+  return raw.map(n => parseInt(n,10)).filter(n=>!isNaN(n)).sort((a,b)=>a-b);
+}
+
+// Returns an array of draws (usually 1 item; 2 for Dupla-Sena's 1º/2º sorteio)
+function extractDezenas(data, g){
+  const cand1 = ['dezenasSorteadasOrdemSorteio','dezenas','listaDezenas','dezenasOrdemSorteio','listaDezenasOrdemSorteio'];
+  const raw1 = pickArray(data, cand1);
+  if(!raw1) return null;
+  const out = [toNums(raw1)];
+
+  if(g.doubleDraw){
+    const cand2 = ['dezenasSorteadasOrdemSorteio2','dezenas2','listaDezenas2','dezenasOrdemSorteio2','listaDezenasOrdemSorteio2'];
+    const raw2 = pickArray(data, cand2);
+    if(raw2) out.push(toNums(raw2));
+  }
+  return out;
+}
+
+async function fetchConcurso(slug, num, viaProxy){
+  const direct = `https://servicebus2.caixa.gov.br/portaldeloterias/api/${slug}/${num}`;
+  const url = viaProxy ? `https://api.allorigins.win/raw?url=${encodeURIComponent(direct)}` : direct;
+  const data = await fetchJson(url);
+  return data;
+}
+
+async function buscarConcursos(){
+  const g = LOTERIAS[currentGame];
+  const qtd = Math.max(10, Math.min(500, parseInt(el('qtdConcursos').value,10) || 50));
+  el('btnBuscar').disabled = true;
+  setStatus('Consultando concurso mais recente...');
+  draws = [];
+
+  try{
+    const {num: latest, viaProxy} = await fetchLatestConcurso(g.slug);
+    if(!latest) throw new Error('Não recebi o número do concurso mais recente.');
+
+    setStatus(`Concurso mais recente: ${latest}. Baixando os últimos ${qtd} concursos${viaProxy ? ' (via proxy, a API bloqueou acesso direto)':''}...`);
+
+    const targets = [];
+    for(let i=0;i<qtd;i++){ const n = latest - i; if(n>0) targets.push(n); }
+
+    const batchSize = 8;
+    let ok = 0, fail = 0;
+    const results = [];
+    for(let i=0;i<targets.length;i+=batchSize){
+      const batch = targets.slice(i,i+batchSize);
+      const settled = await Promise.allSettled(batch.map(n=>fetchConcurso(g.slug, n, viaProxy)));
+      settled.forEach((s,idx)=>{
+        if(s.status==='fulfilled'){
+          const sorteios = extractDezenas(s.value, g); // array of 1 (or 2 for Dupla-Sena)
+          if(sorteios && sorteios.length){
+            sorteios.forEach((dz,seq)=>{
+              if(dz.length) results.push({ord: batch[idx] + seq*0.5, dezenas:dz});
+            });
+            ok++;
+          } else fail++;
+        } else fail++;
+      });
+      setStatus(`Baixando... ${ok+fail}/${targets.length} concursos (ok: ${ok}, falhas: ${fail})`);
+      await new Promise(r=>setTimeout(r, 60));
+    }
+
+    if(ok === 0) throw new Error('Nenhum concurso pôde ser lido — a API pode estar bloqueando o navegador.');
+
+    results.sort((a,b)=>b.ord - a.ord);
+    draws = results.map(r=>r.dezenas);
+    lastKnownConcurso = latest;
+    setStatus(`Pronto: ${ok} concursos carregados (${draws.length} resultados no total${g.doubleDraw ? ', considerando 1º e 2º sorteio':''}; ${fail} falharam e foram ignorados).`);
+    onDataReady();
+  }catch(err){
+    setStatus('Não consegui buscar automaticamente: '+err.message+'\nUse a opção de importar manualmente abaixo (útil quando a API da Caixa bloqueia requisições vindas do navegador).', true);
+  }finally{
+    el('btnBuscar').disabled = false;
+  }
+}
+
+function importarManual(){
+  const raw = el('manualImport').value.trim();
+  if(!raw){ setStatus('Cole ao menos uma linha no formato concurso;dezenas.', true); return; }
+  const lines = raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  const parsed = [];
+  let maxConcurso = null;
+  for(const line of lines){
+    const [concStr, dz] = line.split(';');
+    if(!dz) continue;
+    const nums = dz.split(',').map(s=>parseInt(s.trim(),10)).filter(n=>!isNaN(n)).sort((a,b)=>a-b);
+    const conc = parseInt(concStr,10);
+    if(!isNaN(conc)) maxConcurso = maxConcurso===null ? conc : Math.max(maxConcurso, conc);
+    if(nums.length) parsed.push(nums);
+  }
+  if(!parsed.length){ setStatus('Não consegui interpretar os dados colados. Confira o formato do exemplo.', true); return; }
+  draws = parsed;
+  lastKnownConcurso = maxConcurso;
+  setStatus(`${draws.length} concursos importados manualmente.`);
+  onDataReady();
+}
+
+// ---------------------------------------------------------------
+// ANALYSIS
+// ---------------------------------------------------------------
+let analysis = null;
+
+function analyze(){
+  const g = LOTERIAS[currentGame];
+  const n = draws.length;
+  const freq = {};
+  const lastSeen = {}; // index of most recent draw (0 = most recent) where number appeared
+  for(let v=g.min; v<=g.max; v++){ freq[v]=0; lastSeen[v]=null; }
+
+  draws.forEach((dz, idx)=>{
+    dz.forEach(v=>{
+      if(freq[v]===undefined) return;
+      freq[v]++;
+      if(lastSeen[v]===null) lastSeen[v]=idx;
+    });
+  });
+
+  const atraso = {};
+  for(let v=g.min; v<=g.max; v++){
+    atraso[v] = lastSeen[v]===null ? n : lastSeen[v];
+  }
+
+  // soma / par-impar / faixas / consecutividade
+  const somas = draws.map(dz=>dz.reduce((a,b)=>a+b,0));
+  const pares = draws.map(dz=>dz.filter(x=>x%2===0).length);
+  const consec = draws.map(dz=>{
+    let c=0; for(let i=1;i<dz.length;i++){ if(dz[i]-dz[i-1]===1) c++; }
+    return c;
+  });
+
+  const avg = arr => arr.reduce((a,b)=>a+b,0)/(arr.length||1);
+  const std = arr => { const m=avg(arr); return Math.sqrt(avg(arr.map(x=>(x-m)**2))); };
+
+  const somaAvg = avg(somas), somaStd = std(somas);
+  const paresAvg = avg(pares);
+  const consecAvg = avg(consec);
+
+  // ---- ciclo de dezenas ----
+  // percorre do sorteio mais antigo pro mais recente; um "ciclo" fecha quando
+  // todas as dezenas do intervalo já saíram pelo menos uma vez desde o início do ciclo.
+  const rangeSize = g.max - g.min + 1;
+  const chronological = [...draws].reverse(); // mais antigo primeiro
+  let cycleSeen = new Set();
+  let cycleLengths = [];
+  let drawsInCurrentCycle = 0;
+  chronological.forEach(dz=>{
+    dz.forEach(v=>cycleSeen.add(v));
+    drawsInCurrentCycle++;
+    if(cycleSeen.size >= rangeSize){
+      cycleLengths.push(drawsInCurrentCycle);
+      cycleSeen = new Set();
+      drawsInCurrentCycle = 0;
+    }
+  });
+  const cicloPresentes = [...cycleSeen].sort((a,b)=>a-b);
+  const cicloPendentes = [];
+  for(let v=g.min; v<=g.max; v++) if(!cycleSeen.has(v)) cicloPendentes.push(v);
+  const avgCycleLen = cycleLengths.length ? avg(cycleLengths) : null;
+  const ciclo = {
+    completedCycles: cycleLengths.length,
+    avgCycleLen,
+    drawsElapsed: drawsInCurrentCycle,
+    presentes: cicloPresentes,
+    pendentes: cicloPendentes
+  };
+
+  // ---- repetição entre concursos consecutivos ----
+  let repeatCounts = [];
+  for(let i=0;i<draws.length-1;i++){
+    const a = new Set(draws[i]);
+    const inter = draws[i+1].filter(x=>a.has(x));
+    repeatCounts.push(inter.length);
+  }
+  const repeatAvg = repeatCounts.length ? avg(repeatCounts) : 0;
+  const lastRepeat = draws.length>=2 ? draws[1].filter(x=>new Set(draws[0]).has(x)).sort((a,b)=>a-b) : [];
+
+  // score per number: normalized freq + normalized atraso + bônus se pendente no ciclo atual
+  const maxFreq = Math.max(...Object.values(freq),1);
+  const maxAtraso = Math.max(...Object.values(atraso),1);
+  const pendSet = new Set(cicloPendentes);
+  const score = {};
+  for(let v=g.min; v<=g.max; v++){
+    const fS = freq[v]/maxFreq;
+    const aS = atraso[v]/maxAtraso;
+    const cS = pendSet.has(v) ? 1 : 0;
+    score[v] = 0.5*fS + 0.3*aS + 0.2*cS;
+  }
+
+  analysis = {n, freq, atraso, score, somaAvg, somaStd, paresAvg, consecAvg, somas, pares, ciclo, repeatAvg, lastRepeat, poolAvgScore: avg(Object.values(score))};
+  return analysis;
+}
+
+function onDataReady(){
+  const g = LOTERIAS[currentGame];
+  analyze();
+  el('analysisPanel').style.display = '';
+  el('palpitesPanel').style.display = '';
+  el('analysisDesc').textContent = `Baseado em ${draws.length} resultado(s) de ${g.nome}${g.doubleDraw ? ' (1º e 2º sorteio contados separadamente)':''}.`;
+  renderBallGrid();
+  renderStats();
+  renderHotCold();
+  renderFixGrid();
+
+  if(draws.length){
+    const last = [...draws[0]].sort((a,b)=>a-b);
+    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}. Máximo pra repetir: ${Math.min(g.qtd-1, last.length)}.`;
+    el('qtdRepete').max = Math.min(g.qtd-1, last.length);
+  }
+}
+
+// ---------------------------------------------------------------
+// RENDER: ball grid (volante)
+// ---------------------------------------------------------------
+function renderBallGrid(){
+  const g = LOTERIAS[currentGame];
+  const grid = el('ballGrid');
+  grid.style.gridTemplateColumns = `repeat(${g.cols}, 1fr)`;
+  grid.innerHTML = '';
+  const maxFreq = Math.max(...Object.values(analysis.freq),1);
+
+  for(let v=g.min; v<=g.max; v++){
+    const f = analysis.freq[v];
+    const intensity = f/maxFreq; // 0..1
+    const cell = document.createElement('div');
+    cell.className = 'ball';
+    const bg = intensityColor(intensity);
+    cell.style.background = bg;
+    cell.textContent = String(v).padStart(g.pad||2,'0');
+    if(fixedSet.has(v)){
+      const x = document.createElement('div');
+      x.className = 'x'; x.textContent = '✕';
+      cell.appendChild(x);
+    }
+    grid.appendChild(cell);
+  }
+
+  el('legend').innerHTML = `
+    <span><span class="sw" style="background:${intensityColor(0.05)}"></span>menos frequente</span>
+    <span><span class="sw" style="background:${intensityColor(0.5)}"></span>médio</span>
+    <span><span class="sw" style="background:${intensityColor(1)}"></span>mais frequente</span>
+  `;
+}
+
+function intensityColor(t){
+  // paper-2 (#E9E1C7) -> gold (#E8B33D) -> coral-ish deep (#B8842A/#8a4a1f)
+  const stops = [
+    {t:0, c:[233,225,199]},
+    {t:0.5, c:[232,179,61]},
+    {t:1, c:[168,74,31]}
+  ];
+  let a=stops[0], b=stops[1];
+  if(t>0.5){ a=stops[1]; b=stops[2]; }
+  const localT = a.t===b.t ? 0 : (t-a.t)/(b.t-a.t);
+  const c = a.c.map((v,i)=> Math.round(v + (b.c[i]-v)*localT));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+// ---------------------------------------------------------------
+// RENDER: stats
+// ---------------------------------------------------------------
+function renderStats(){
+  const g = LOTERIAS[currentGame];
+  const s = analysis;
+  const cards = [
+    {lbl:'Soma média das dezenas', val: s.somaAvg.toFixed(0), sub:`desvio padrão ±${s.somaStd.toFixed(0)}`},
+    {lbl:'Pares por sorteio (média)', val: s.paresAvg.toFixed(1)+' / '+g.qtd, sub:`ímpares em média: ${(g.qtd-s.paresAvg).toFixed(1)}`},
+    {lbl:'Dezenas consecutivas (média)', val: s.consecAvg.toFixed(2), sub:'pares de nº seguidos por sorteio'},
+    {lbl:'Resultados analisados', val: s.n, sub: g.nome},
+    {lbl:'Ciclo atual', val: `${s.ciclo.drawsElapsed} sorteio(s)`, sub: s.ciclo.avgCycleLen ? `média histórica: ${s.ciclo.avgCycleLen.toFixed(1)} sorteios/ciclo (${s.ciclo.completedCycles} ciclo(s) completo(s) na amostra)` : 'ainda não fechou um ciclo completo nesta amostra'},
+    {lbl:'Repetição entre concursos seguidos', val: s.repeatAvg.toFixed(1)+' dezenas', sub:'média histórica de dezenas repetidas de um concurso pro seguinte'},
+  ];
+  el('statGrid').innerHTML = cards.map(c=>`
+    <div class="stat-card">
+      <div class="lbl">${c.lbl}</div>
+      <div class="val">${c.val}</div>
+      <div class="sub2">${c.sub}</div>
+    </div>`).join('');
+}
+
+function renderHotCold(){
+  const g = LOTERIAS[currentGame];
+  const entries = [];
+  for(let v=g.min; v<=g.max; v++) entries.push(v);
+
+  const byFreq = [...entries].sort((a,b)=>analysis.freq[b]-analysis.freq[a]).slice(0,10);
+  const byAtraso = [...entries].sort((a,b)=>analysis.atraso[b]-analysis.atraso[a]).slice(0,10);
+
+  el('hotList').innerHTML = byFreq.map(v=>`<span class="chip hot">${String(v).padStart(g.pad||2,'0')} · ${analysis.freq[v]}x</span>`).join('');
+  el('coldList').innerHTML = byAtraso.map(v=>`<span class="chip cold">${String(v).padStart(g.pad||2,'0')} · ${analysis.atraso[v]} concursos</span>`).join('');
+
+  const c = analysis.ciclo;
+  el('cicloLabel').textContent = `Ciclo atual (${c.drawsElapsed} sorteio(s) desde a última virada) — ${c.pendentes.length} dezena(s) ainda não saíram`;
+  el('cicloList').innerHTML = c.pendentes.length
+    ? c.pendentes.map(v=>`<span class="chip cold">${String(v).padStart(g.pad||2,'0')}</span>`).join('')
+    : `<span class="chip">o ciclo acabou de fechar — todas as dezenas já saíram</span>`;
+
+  el('repeatLabel').textContent = analysis.lastRepeat.length
+    ? `${analysis.lastRepeat.length} dezena(s) repetiram do penúltimo pro último concurso analisado`
+    : 'Nenhuma dezena repetiu do penúltimo pro último concurso analisado';
+  el('repeatList').innerHTML = analysis.lastRepeat.map(v=>`<span class="chip hot">${String(v).padStart(g.pad||2,'0')}</span>`).join('');
+}
+
+// ---------------------------------------------------------------
+// FIXED NUMBERS GRID
+// ---------------------------------------------------------------
+function renderFixGrid(){
+  const g = LOTERIAS[currentGame];
+  const grid = el('fixGrid');
+  grid.innerHTML = '';
+  for(let v=g.min; v<=g.max; v++){
+    const cell = document.createElement('div');
+    cell.className = 'fix-cell' + (fixedSet.has(v) ? ' on':'');
+    cell.textContent = String(v).padStart(g.pad||2,'0');
+    cell.onclick = ()=>{
+      if(fixedSet.has(v)) fixedSet.delete(v);
+      else{
+        if(fixedSet.size >= g.qtd-1){ setStatus(`Máximo de dezenas fixas para ${g.nome}: ${g.qtd-1} (precisa sobrar ao menos 1 pra sortear).`, true); return; }
+        fixedSet.add(v);
+      }
+      renderFixGrid();
+      renderBallGrid();
+    };
+    grid.appendChild(cell);
+  }
+  el('fixCount').textContent = `${fixedSet.size} dezena(s) fixada(s) de ${g.qtd} por jogo.`;
+}
+
+// ---------------------------------------------------------------
+// PALPITE GENERATION
+// ---------------------------------------------------------------
+function weightedSample(pool, weights, k){
+  const picked = [];
+  const p = [...pool], w = [...weights];
+  for(let i=0;i<k && p.length;i++){
+    const total = w.reduce((a,b)=>a+b,0);
+    let r = Math.random()*total;
+    let idx = 0;
+    for(; idx<w.length; idx++){ r -= w[idx]; if(r<=0) break; }
+    idx = Math.min(idx, p.length-1);
+    picked.push(p[idx]);
+    p.splice(idx,1); w.splice(idx,1);
+  }
+  return picked;
+}
+
+function gerarPalpite(repeatQtd, lastDrawSet){
+  const g = LOTERIAS[currentGame];
+  const fixed = [...fixedSet];
+  const need = g.qtd - fixed.length;
+
+  // pool elegível pra repetição: dezenas do último concurso que ainda não estão fixadas
+  const repeatPool = [...lastDrawSet].filter(v=>!fixedSet.has(v));
+  const effectiveRepeat = Math.min(repeatQtd, need, repeatPool.length);
+
+  let best = null, bestDelta = Infinity;
+  for(let attempt=0; attempt<25; attempt++){
+    const repeatWeights = repeatPool.map(v=>0.05 + analysis.score[v]);
+    const repeatPicked = weightedSample(repeatPool, repeatWeights, effectiveRepeat);
+    const repeatPickedSet = new Set(repeatPicked);
+
+    const restNeed = need - repeatPicked.length;
+    const pool = [], weights = [];
+    for(let v=g.min; v<=g.max; v++){
+      if(fixedSet.has(v) || repeatPickedSet.has(v)) continue;
+      pool.push(v);
+      weights.push(0.05 + analysis.score[v]); // epsilon avoids zero weight
+    }
+    const restPicked = weightedSample(pool, weights, restNeed);
+
+    const dezenas = [...fixed, ...repeatPicked, ...restPicked].sort((a,b)=>a-b);
+    const soma = dezenas.reduce((a,b)=>a+b,0);
+    const pares = dezenas.filter(x=>x%2===0).length;
+    const somaDelta = Math.abs(soma - analysis.somaAvg)/(analysis.somaStd||1);
+    const paresDelta = Math.abs(pares - analysis.paresAvg);
+    const delta = somaDelta + paresDelta*0.5;
+    if(delta < bestDelta){ bestDelta = delta; best = {dezenas, soma, pares, repeated:[...repeatPickedSet], repeatTarget: effectiveRepeat}; }
+    if(delta < 0.6) break;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------
+// CHECKIN DE ESTRATÉGIA
+// ---------------------------------------------------------------
+function checkTicketStrategy(t, a, g){
+  const checks = [];
+
+  const fixedOk = [...fixedSet].every(v=>t.dezenas.includes(v));
+  checks.push({label:'Dezenas fixas incluídas', ok:fixedOk});
+
+  const repActual = t.repeated ? t.repeated.length : 0;
+  const repTarget = t.repeatTarget ?? 0;
+  checks.push({
+    label:`Repetição do último concurso (meta: ${repTarget})`,
+    ok: repActual === repTarget,
+    detail:`${repActual} dezena(s) repetida(s)`
+  });
+
+  const somaLimite = 1.5*(a.somaStd||1);
+  const somaOk = Math.abs(t.soma - a.somaAvg) <= somaLimite;
+  checks.push({
+    label:'Soma dentro do padrão histórico',
+    ok: somaOk,
+    detail:`soma ${t.soma} · faixa esperada ${(a.somaAvg-somaLimite).toFixed(0)}–${(a.somaAvg+somaLimite).toFixed(0)}`
+  });
+
+  const paresOk = Math.abs(t.pares - a.paresAvg) <= 2;
+  checks.push({
+    label:'Par/ímpar equilibrado',
+    ok: paresOk,
+    detail:`${t.pares} pares · média histórica ${a.paresAvg.toFixed(1)}`
+  });
+
+  let consecCount = 0;
+  for(let i=1;i<t.dezenas.length;i++){ if(t.dezenas[i]-t.dezenas[i-1]===1) consecCount++; }
+  const consecLimite = Math.ceil(a.consecAvg)+1;
+  const consecOk = consecCount <= consecLimite;
+  checks.push({
+    label:'Consecutividade dentro do padrão',
+    ok: consecOk,
+    detail:`${consecCount} par(es) de dezenas seguidas · limite ${consecLimite}`
+  });
+
+  const ticketScoreAvg = avg(t.dezenas.map(v=>a.score[v]));
+  const scoreOk = ticketScoreAvg >= a.poolAvgScore*0.9;
+  checks.push({
+    label:'Dezenas priorizadas pelo score da estratégia',
+    ok: scoreOk,
+    detail:`score médio do palpite ${ticketScoreAvg.toFixed(2)} vs média geral ${a.poolAvgScore.toFixed(2)}`
+  });
+
+  const passed = checks.filter(c=>c.ok).length;
+  const pct = Math.round(100*passed/checks.length);
+  return {checks, pct, level: pct>=80?'good':(pct>=50?'warn':'bad')};
+}
+
+function gerarPalpites(){
+  const g = LOTERIAS[currentGame];
+  if(!draws.length){ setStatus('Busque os concursos antes de gerar palpites.', true); return; }
+  const qtd = Math.max(1, Math.min(50, parseInt(el('qtdPalpites').value,10) || 5));
+  let repeatQtd = Math.max(0, parseInt(el('qtdRepete').value,10) || 0);
+  const maxRepeat = Math.min(g.qtd-1, draws[0].length);
+  if(repeatQtd > maxRepeat){
+    repeatQtd = maxRepeat;
+    el('qtdRepete').value = maxRepeat;
+    setStatus(`Ajustei a repetição pro máximo possível: ${maxRepeat} dezena(s).`);
+  }
+  const lastDrawSet = new Set(draws[0]);
+
+  const seen = new Set();
+  const tickets = [];
+  let guard = 0;
+  while(tickets.length < qtd && guard < qtd*40){
+    guard++;
+    const t = gerarPalpite(repeatQtd, lastDrawSet);
+    if(!t) break;
+    const key = t.dezenas.join(',');
+    if(seen.has(key)) continue;
+    seen.add(key);
+    t.checkin = checkTicketStrategy(t, analysis, g);
+    tickets.push(t);
+  }
+  renderTickets(tickets);
+}
+
+function renderTickets(tickets){
+  const g = LOTERIAS[currentGame];
+  const wrap = el('tickets');
+  wrap.innerHTML = tickets.map((t,i)=>{
+    const repSet = new Set(t.repeated||[]);
+    const ci = t.checkin;
+    const badgeTxt = ci ? `${ci.pct}% aderente` : '';
+    const checklistHtml = ci ? `
+      <div class="checkin-list">
+        ${ci.checks.map(c=>`
+          <div class="checkin-item ${c.ok?'ok':'fail'}">
+            <span class="ic">${c.ok?'✓':'✕'}</span>
+            <span>${c.label}${c.detail?` — ${c.detail}`:''}</span>
+          </div>
+        `).join('')}
+      </div>` : '';
+    return `
+    <div class="ticket">
+      ${ci ? `<span class="checkin-badge ${ci.level}">${badgeTxt}</span>` : ''}
+      <div class="tnum">${g.nome} · palpite ${i+1}</div>
+      <div class="tdez">
+        ${t.dezenas.map(d=>`<span class="d ${fixedSet.has(d)?'fixed':(repSet.has(d)?'repeated':'')}">${String(d).padStart(g.pad||2,'0')}</span>`).join('')}
+      </div>
+      <div class="meta">
+        <span>soma: ${t.soma}</span>
+        <span>pares: ${t.pares}/${g.qtd}</span>
+        ${t.repeated && t.repeated.length ? `<span>repetidas: ${t.repeated.length}</span>` : ''}
+      </div>
+      ${checklistHtml}
+    </div>
+  `;}).join('');
+  el('btnCopiar').style.display = tickets.length ? '' : 'none';
+  el('btnSalvarPalpites').style.display = tickets.length ? '' : 'none';
+  el('salvarStatus').textContent = '';
+  window._lastTickets = tickets;
+}
+
+function copiarTodos(){
+  const g = LOTERIAS[currentGame];
+  const text = (window._lastTickets||[]).map((t,i)=>`Palpite ${i+1}: ${t.dezenas.map(d=>String(d).padStart(g.pad||2,'0')).join(', ')}`).join('\n');
+  navigator.clipboard.writeText(text).then(()=>{
+    el('btnCopiar').textContent = 'Copiado!';
+    setTimeout(()=>{ el('btnCopiar').textContent = 'Copiar todos os palpites'; }, 1800);
+  });
+}
+
+// ---------------------------------------------------------------
+// PERSISTENCE (per-user, per-loteria)
+// ---------------------------------------------------------------
+async function savePrefs(){
+  try{
+    await window.storage.set(`prefs:${currentGame}`, JSON.stringify({fixed:[...fixedSet]}), false);
+    setStatus('Dezenas fixas salvas para '+LOTERIAS[currentGame].nome+'.');
+  }catch(e){ /* storage indisponível, ignora silenciosamente */ }
+}
+
+async function loadPrefs(){
+  try{
+    const res = await window.storage.get(`prefs:${currentGame}`, false);
+    if(res && res.value){
+      const data = JSON.parse(res.value);
+      fixedSet = new Set(data.fixed||[]);
+    }
+  }catch(e){ fixedSet = new Set(); }
+}
+
+// ---------------------------------------------------------------
+// TAB: ÚLTIMOS RESULTADOS
+// ---------------------------------------------------------------
+function renderResultCardLoading(key){
+  const g = LOTERIAS[key];
+  const card = document.createElement('div');
+  card.className = 'result-card loading';
+  card.id = 'rc-'+key;
+  card.innerHTML = `<div class="rc-head"><div><div class="rc-nome">${g.nome}</div><div class="rc-conc">carregando...</div></div></div>`;
+  return card;
+}
+
+function renderResultCard(key, info, errMsg){
+  const g = LOTERIAS[key];
+  const card = document.getElementById('rc-'+key) || document.createElement('div');
+  card.id = 'rc-'+key;
+  card.className = 'result-card';
+
+  if(errMsg){
+    card.innerHTML = `
+      <div class="rc-head"><div><div class="rc-nome">${g.nome}</div><div class="rc-conc">não consegui buscar</div></div></div>
+      <div class="rc-err">${errMsg}</div>`;
+    return card;
+  }
+
+  const dezenasHtml = info.sorteios.map((dz,i)=>`
+    ${info.sorteios.length>1 ? `<div class="rc-sorteio-lbl">${i===0?'1º sorteio':'2º sorteio'}</div>`:''}
+    <div class="rc-dezenas">${dz.map(v=>`<span class="d">${String(v).padStart(g.pad||2,'0')}</span>`).join('')}</div>
+  `).join('');
+
+  const estimado = fmtBRL(info.valorEstimado);
+  const premioFaixa = fmtBRL(info.valorPremioFaixa);
+
+  card.innerHTML = `
+    <div class="rc-head">
+      <div>
+        <div class="rc-nome">${g.nome}</div>
+        <div class="rc-conc">Concurso ${info.concurso ?? '—'} · ${info.dataApuracao ?? ''}</div>
+      </div>
+      <span class="badge ${info.acumulado ? 'acum':'premiado'}">${info.acumulado ? 'Acumulou' : 'Teve ganhador'}</span>
+    </div>
+    ${dezenasHtml}
+    ${info.descFaixa ? `<div class="rc-sorteio-lbl">${info.descFaixa}: ${info.ganhadores ?? 0} ganhador(es)${premioFaixa && !info.acumulado ? ' · '+premioFaixa+' cada':''}</div>` : ''}
+    <div class="rc-prize">
+      <div class="lbl">Estimativa próximo concurso${info.proxConcurso ? ' ('+info.proxConcurso+')':''}</div>
+      <div class="val">${estimado || '—'}</div>
+      <div class="sub">${info.dataProximo ? 'Sorteio em '+info.dataProximo : ''}</div>
+    </div>
+  `;
+  return card;
+}
+
+async function atualizarResultados(){
+  el('btnAtualizarResultados').disabled = true;
+  el('statusResultados').textContent = 'Buscando os resultados mais recentes de cada loteria...';
+  const grid = el('resultsGrid');
+  grid.innerHTML = '';
+  Object.keys(LOTERIAS).forEach(key=> grid.appendChild(renderResultCardLoading(key)));
+
+  let ok=0, fail=0;
+  await Promise.allSettled(Object.entries(LOTERIAS).map(async ([key,g])=>{
+    try{
+      const data = await fetchLatestFull(g.slug);
+      const info = parseLatestResult(data, g);
+      const card = renderResultCard(key, info, null);
+      document.getElementById('rc-'+key).replaceWith(card);
+      ok++;
+    }catch(e){
+      const card = renderResultCard(key, null, 'A API bloqueou ou não respondeu. Tente novamente em instantes.');
+      document.getElementById('rc-'+key).replaceWith(card);
+      fail++;
+    }
+  }));
+
+  el('statusResultados').textContent = `Atualizado: ${ok} loteria(s) ok, ${fail} falharam.`;
+  el('btnAtualizarResultados').disabled = false;
+}
+
+function switchTab(tab){
+  el('tabAnalise').style.display = tab==='analise' ? '' : 'none';
+  el('tabResultados').style.display = tab==='resultados' ? '' : 'none';
+  el('tabSalvos').style.display = tab==='salvos' ? '' : 'none';
+  el('tabBtnAnalise').classList.toggle('active', tab==='analise');
+  el('tabBtnResultados').classList.toggle('active', tab==='resultados');
+  el('tabBtnSalvos').classList.toggle('active', tab==='salvos');
+  if(tab==='resultados' && !el('resultsGrid').children.length){
+    atualizarResultados();
+  }
+  if(tab==='salvos'){
+    renderSalvosTab();
+  }
+}
+
+// ---------------------------------------------------------------
+// TAB: MEUS PALPITES (salvos)
+// ---------------------------------------------------------------
+async function loadBatches(){
+  try{
+    if(!window.storage) throw new Error('window.storage indisponível');
+    const res = await window.storage.get('palpites:batches', false);
+    return res && res.value ? JSON.parse(res.value) : [];
+  }catch(e){
+    // chave ainda não existe (primeira vez) ou storage indisponível: usa fallback em memória da sessão
+    return memoryBatches ? [...memoryBatches] : [];
+  }
+}
+
+async function saveBatches(batches){
+  try{
+    if(!window.storage) throw new Error('window.storage indisponível');
+    const result = await window.storage.set('palpites:batches', JSON.stringify(batches), false);
+    if(!result) throw new Error('storage.set retornou vazio');
+    memoryBatches = null;
+    return {ok:true, persistent:true};
+  }catch(e){
+    memoryBatches = batches; // guarda só nesta sessão (some ao recarregar a página)
+    return {ok:true, persistent:false, error: e.message};
+  }
+}
+
+async function salvarPalpitesAtual(){
+  const tickets = window._lastTickets || [];
+  if(!tickets.length){ el('salvarStatus').textContent = 'Gere os palpites antes de salvar.'; return; }
+  const g = LOTERIAS[currentGame];
+  const batch = {
+    id: 'b'+Date.now(),
+    loteria: currentGame,
+    loteriaNome: g.nome,
+    criadoEm: new Date().toISOString(),
+    concursoAlvo: lastKnownConcurso ? lastKnownConcurso+1 : null,
+    fixed: [...fixedSet],
+    tickets: tickets.map(t=>({
+      dezenas: t.dezenas, soma: t.soma, pares: t.pares,
+      repeated: t.repeated||[], repeatTarget: t.repeatTarget||0,
+      checkin: t.checkin || null,
+      resultado: null
+    })),
+    conferido: false
+  };
+  const batches = await loadBatches();
+  batches.unshift(batch);
+  const result = await saveBatches(batches);
+  if(result.persistent){
+    el('salvarStatus').textContent = 'Palpites salvos! Veja na aba "Meus palpites".';
+  }else{
+    el('salvarStatus').textContent = 'Salvei só pra esta sessão — o app não conseguiu gravar de forma permanente agora (o salvamento definitivo funciona rodando dentro do Claude). Se você recarregar a página, esses palpites somem.';
+  }
+}
+
+function fmtDate(iso){
+  try{ return new Date(iso).toLocaleString('pt-BR'); }catch(e){ return iso; }
+}
+
+async function renderSalvosTab(){
+  const batches = await loadBatches();
+  el('salvosEmpty').style.display = batches.length ? 'none' : '';
+  const list = el('salvosList');
+
+  const warnBanner = !window.storage ? `<div class="note-box" style="margin-bottom:16px;">Não consegui detectar o armazenamento persistente do Claude neste ambiente — os palpites salvos aqui vão durar só até você recarregar ou fechar a página.</div>` : '';
+
+  if(!batches.length){ list.innerHTML = warnBanner; return; }
+
+  list.innerHTML = warnBanner + batches.map(b=>{
+    const g = LOTERIAS[b.loteria];
+    const ticketsHtml = b.tickets.map((t,i)=>{
+      const oficiais = t.resultado ? new Set(t.resultado.dezenasOficiais) : null;
+      return `
+      <div class="saved-ticket">
+        <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--muted);">palpite ${i+1}</div>
+        <div class="std">
+          ${t.dezenas.map(d=>`<span class="d ${oficiais && oficiais.has(d) ? 'hit':''}">${String(d).padStart(g.pad||2,'0')}</span>`).join('')}
+        </div>
+        <div class="adherence">${t.checkin ? t.checkin.pct+'% aderente à estratégia' : ''}</div>
+        ${t.resultado ? `<div class="acertos">${t.resultado.acertos} acerto(s) no concurso ${t.resultado.concurso}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    return `
+    <div class="batch-card" data-batch="${b.id}">
+      <div class="batch-head">
+        <div>
+          <div class="bh-title">${b.loteriaNome} · ${b.tickets.length} palpite(s)</div>
+          <div class="bh-sub">salvo em ${fmtDate(b.criadoEm)}${b.concursoAlvo ? ' · alvo: concurso '+b.concursoAlvo : ''}</div>
+        </div>
+        <div class="batch-actions">
+          <input type="number" placeholder="nº do concurso" value="${b.concursoConferido || b.concursoAlvo || ''}" id="conf-${b.id}">
+          <button class="ghost" onclick="conferirBatch('${b.id}')">Conferir</button>
+          <button class="ghost" onclick="excluirBatch('${b.id}')">Excluir</button>
+        </div>
+      </div>
+      <div id="confStatus-${b.id}" class="batch-conf"></div>
+      <div class="saved-tickets">${ticketsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+async function conferirBatch(batchId){
+  const batches = await loadBatches();
+  const batch = batches.find(b=>b.id===batchId);
+  if(!batch) return;
+  const g = LOTERIAS[batch.loteria];
+  const input = el('conf-'+batchId);
+  const num = parseInt(input.value,10);
+  const statusEl = el('confStatus-'+batchId);
+  if(!num){ statusEl.textContent = 'Informe o número do concurso pra conferir.'; return; }
+
+  statusEl.textContent = 'Consultando concurso '+num+'...';
+  try{
+    let data;
+    try{ data = await fetchConcurso(g.slug, num, false); }
+    catch(e){ data = await fetchConcurso(g.slug, num, true); }
+    const sorteios = extractDezenas(data, g);
+    if(!sorteios || !sorteios.length) throw new Error('resultado vazio');
+    const oficial = sorteios[0];
+
+    batch.tickets.forEach(t=>{
+      const acertos = t.dezenas.filter(d=>oficial.includes(d)).length;
+      t.resultado = {concurso:num, dezenasOficiais:oficial, acertos};
+    });
+    batch.conferido = true;
+    batch.concursoConferido = num;
+
+    const idx = batches.findIndex(b=>b.id===batchId);
+    batches[idx] = batch;
+    await saveBatches(batches);
+
+    const melhor = Math.max(...batch.tickets.map(t=>t.resultado.acertos));
+    statusEl.textContent = `Conferido! Melhor resultado: ${melhor} acerto(s).`;
+    renderSalvosTab();
+  }catch(e){
+    statusEl.textContent = 'Não consegui buscar esse concurso agora. Confira o número ou tente de novo.';
+  }
+}
+
+async function excluirBatch(batchId){
+  const batches = await loadBatches();
+  const filtered = batches.filter(b=>b.id!==batchId);
+  await saveBatches(filtered);
+  renderSalvosTab();
+}
+
+// ---------------------------------------------------------------
+// INIT
+// ---------------------------------------------------------------
+el('btnBuscar').onclick = buscarConcursos;
+el('btnLimpar').onclick = ()=>{ draws=[]; lastKnownConcurso=null; el('analysisPanel').style.display='none'; el('palpitesPanel').style.display='none'; setStatus(''); };
+el('btnImportar').onclick = importarManual;
+el('btnGerar').onclick = gerarPalpites;
+el('btnSalvarPrefs').onclick = savePrefs;
+el('btnCopiar').onclick = copiarTodos;
+el('btnAtualizarResultados').onclick = atualizarResultados;
+el('btnSalvarPalpites').onclick = salvarPalpitesAtual;
+el('tabBtnAnalise').onclick = ()=>switchTab('analise');
+el('tabBtnResultados').onclick = ()=>switchTab('resultados');
+el('tabBtnSalvos').onclick = ()=>switchTab('salvos');
+
+el('selGameTag').textContent = LOTERIAS[currentGame].nome;
+renderGameSelector();
+loadPrefs();
+</script>
+</body>
+</html>
