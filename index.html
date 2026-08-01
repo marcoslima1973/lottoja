@@ -228,6 +228,7 @@
   }
   .ticket .d.fixed{background:var(--coral);color:#fff;}
   .ticket .d.repeated{background:var(--teal);color:#0E1526;}
+  .ticket .d.trevo{background:#2F7D4F;color:#fff;}
   .ticket .meta{font-family:var(--font-mono);font-size:11px;color:#5c4f2d;display:flex;gap:12px;flex-wrap:wrap;border-top:1px dashed #cabf95;padding-top:8px;}
   .copy-all{margin-top:14px;}
 
@@ -259,6 +260,8 @@
   .saved-ticket .std{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0;}
   .saved-ticket .std .d{font-family:var(--font-mono);font-weight:700;font-size:12px;background:var(--ink);color:var(--gold);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
   .saved-ticket .std .d.hit{background:var(--teal);color:#0E1526;}
+  .saved-ticket .std .d.trevo{background:#2F7D4F;color:#fff;}
+  .saved-ticket .std .d.trevo.hit{background:var(--teal);color:#0E1526;}
   .saved-ticket .acertos{font-family:var(--font-mono);font-size:12px;color:var(--gold);margin-top:4px;font-weight:700;}
   .saved-ticket .adherence{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);margin-top:4px;}
 
@@ -419,6 +422,11 @@
       <div class="legend" id="legend"></div>
     </div>
 
+    <div class="volante" id="trevoVolante" style="display:none;margin-top:14px;">
+      <div class="volante-title">Trevos da sorte (1–6)</div>
+      <div class="ball-grid" id="trevoGrid" style="grid-template-columns:repeat(6,1fr);max-width:280px;"></div>
+    </div>
+
     <div class="stat-grid" id="statGrid"></div>
 
     <div style="margin-top:16px;">
@@ -437,6 +445,11 @@
     <div style="margin-top:14px;">
       <div class="field"><label id="repeatLabel">Dezenas repetidas entre os 2 últimos concursos analisados</label></div>
       <div class="list-block" id="repeatList"></div>
+    </div>
+
+    <div style="margin-top:14px;display:none;" id="trevoStatsBlock">
+      <div class="field"><label>Trevos por frequência e atraso</label></div>
+      <div class="list-block" id="trevoStatsList"></div>
     </div>
   </section>
 
@@ -512,11 +525,13 @@ const LOTERIAS = {
   timemania: {nome:'Timemania',   slug:'timemania', qtd:7,  min:1, max:80, cols:10},
   diadesorte:{nome:'Dia de Sorte',slug:'diadesorte',qtd:7,  min:1, max:31, cols:7},
   supersete: {nome:'Super Sete',  slug:'supersete',  qtd:7,  min:0, max:9,  cols:10, columnsGame:true},
-  duplasena: {nome:'Dupla-Sena',  slug:'duplasena', qtd:6,  min:1, max:50, cols:10, doubleDraw:true}
+  duplasena: {nome:'Dupla-Sena',  slug:'duplasena', qtd:6,  min:1, max:50, cols:10, doubleDraw:true},
+  maismilionaria: {nome:'+Milionária', slug:'maismilionaria', qtd:6, min:1, max:50, cols:10, trevo:{qtd:2, min:1, max:6}}
 };
 
 let currentGame = 'megasena';
 let draws = []; // array of arrays of numbers (sorted), most recent first
+let trevoDraws = []; // trevos da +Milionária, paralelo a draws (null quando não se aplica)
 let fixedSet = new Set();
 
 const el = id => document.getElementById(id);
@@ -543,6 +558,7 @@ function renderGameSelector(){
 function selectGame(key){
   currentGame = key;
   draws = [];
+  trevoDraws = [];
   fixedSet = new Set();
   lastKnownConcurso = null;
   el('analysisPanel').style.display = 'none';
@@ -604,6 +620,7 @@ function parseLatestResult(data, g){
   const concurso = firstDefined(data, ['numero','concurso']);
   const dataApuracao = firstDefined(data, ['dataApuracao','data']);
   const sorteios = extractDezenas(data, g) || [];
+  const trevos = g.trevo ? extractTrevos(data, g) : null;
   const acumulado = !!firstDefined(data, ['acumulado','acumulou']);
   const valorEstimado = firstDefined(data, ['valorEstimadoProximoConcurso']);
   const dataProximo = firstDefined(data, ['dataProximoConcurso']);
@@ -619,10 +636,19 @@ function parseLatestResult(data, g){
   }
 
   return {
-    concurso, dataApuracao, sorteios, acumulado,
+    concurso, dataApuracao, sorteios, acumulado, trevos,
     valorEstimado, dataProximo, proxConcurso,
     ganhadores, valorPremioFaixa, descFaixa
   };
+}
+
+// Extrai os trevos da +Milionária (retorna null se o jogo não tiver trevos ou não encontrar o campo)
+function extractTrevos(data, g){
+  if(!g.trevo) return null;
+  const cand = ['trevosSorteados','listaTrevos','trevos','trevoSorteado'];
+  const raw = pickArray(data, cand);
+  if(!raw) return null;
+  return toNums(raw);
 }
 
 function pickArray(data, candidates){
@@ -684,8 +710,9 @@ async function buscarConcursos(){
         if(s.status==='fulfilled'){
           const sorteios = extractDezenas(s.value, g); // array of 1 (or 2 for Dupla-Sena)
           if(sorteios && sorteios.length){
+            const trevosDoConcurso = g.trevo ? extractTrevos(s.value, g) : null;
             sorteios.forEach((dz,seq)=>{
-              if(dz.length) results.push({ord: batch[idx] + seq*0.5, dezenas:dz});
+              if(dz.length) results.push({ord: batch[idx] + seq*0.5, dezenas:dz, trevos: seq===0 ? trevosDoConcurso : null});
             });
             ok++;
           } else fail++;
@@ -699,6 +726,7 @@ async function buscarConcursos(){
 
     results.sort((a,b)=>b.ord - a.ord);
     draws = results.map(r=>r.dezenas);
+    trevoDraws = results.map(r=>r.trevos);
     lastKnownConcurso = latest;
     setStatus(`Pronto: ${ok} concursos carregados (${draws.length} resultados no total${g.doubleDraw ? ', considerando 1º e 2º sorteio':''}; ${fail} falharam e foram ignorados).`);
     onDataReady();
@@ -725,6 +753,7 @@ function importarManual(){
   }
   if(!parsed.length){ setStatus('Não consegui interpretar os dados colados. Confira o formato do exemplo.', true); return; }
   draws = parsed;
+  trevoDraws = parsed.map(()=>null);
   lastKnownConcurso = maxConcurso;
   setStatus(`${draws.length} concursos importados manualmente.`);
   onDataReady();
@@ -822,6 +851,25 @@ function analyze(){
   }
 
   analysis = {n, freq, atraso, score, somaAvg, somaStd, paresAvg, consecAvg, somas, pares, ciclo, repeatAvg, lastRepeat, poolAvgScore: avg(Object.values(score))};
+
+  // ---- trevos (+Milionária) ----
+  if(g.trevo){
+    const tFreq = {}, tLastSeen = {};
+    for(let v=g.trevo.min; v<=g.trevo.max; v++){ tFreq[v]=0; tLastSeen[v]=null; }
+    trevoDraws.forEach((tv,idx)=>{
+      if(!tv) return;
+      tv.forEach(v=>{ if(tFreq[v]===undefined) return; tFreq[v]++; if(tLastSeen[v]===null) tLastSeen[v]=idx; });
+    });
+    const nTrevo = trevoDraws.filter(x=>x).length;
+    const tAtraso = {};
+    for(let v=g.trevo.min; v<=g.trevo.max; v++) tAtraso[v] = tLastSeen[v]===null ? nTrevo : tLastSeen[v];
+    const maxTF = Math.max(...Object.values(tFreq),1);
+    const maxTA = Math.max(...Object.values(tAtraso),1);
+    const tScore = {};
+    for(let v=g.trevo.min; v<=g.trevo.max; v++) tScore[v] = 0.6*(tFreq[v]/maxTF) + 0.4*(tAtraso[v]/maxTA);
+    analysis.trevo = {freq:tFreq, atraso:tAtraso, score:tScore, n:nTrevo, poolAvgScore: avg(Object.values(tScore))};
+  }
+
   return analysis;
 }
 
@@ -835,10 +883,12 @@ function onDataReady(){
   renderStats();
   renderHotCold();
   renderFixGrid();
+  renderTrevoBlock();
 
   if(draws.length){
     const last = [...draws[0]].sort((a,b)=>a-b);
-    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}. Máximo pra repetir: ${Math.min(g.qtd-1, last.length)}.`;
+    const lastTrevos = (g.trevo && trevoDraws[0]) ? ` · trevos: ${[...trevoDraws[0]].sort((a,b)=>a-b).join(', ')}` : '';
+    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}${lastTrevos}. Máximo pra repetir: ${Math.min(g.qtd-1, last.length)}.`;
     el('qtdRepete').max = Math.min(g.qtd-1, last.length);
   }
 }
@@ -935,6 +985,33 @@ function renderHotCold(){
   el('repeatList').innerHTML = analysis.lastRepeat.map(v=>`<span class="chip hot">${String(v).padStart(g.pad||2,'0')}</span>`).join('');
 }
 
+function renderTrevoBlock(){
+  const g = LOTERIAS[currentGame];
+  const hasTrevo = !!(g.trevo && analysis.trevo);
+  el('trevoVolante').style.display = hasTrevo ? '' : 'none';
+  el('trevoStatsBlock').style.display = hasTrevo ? '' : 'none';
+  if(!hasTrevo) return;
+
+  const t = analysis.trevo;
+  const grid = el('trevoGrid');
+  grid.innerHTML = '';
+  const maxFreq = Math.max(...Object.values(t.freq),1);
+  for(let v=g.trevo.min; v<=g.trevo.max; v++){
+    const cell = document.createElement('div');
+    cell.className = 'ball';
+    cell.style.background = intensityColor(t.freq[v]/maxFreq);
+    cell.textContent = v;
+    grid.appendChild(cell);
+  }
+
+  const ordenados = [];
+  for(let v=g.trevo.min; v<=g.trevo.max; v++) ordenados.push(v);
+  ordenados.sort((a,b)=>t.freq[b]-t.freq[a]);
+  el('trevoStatsList').innerHTML = ordenados.map(v=>
+    `<span class="chip hot">trevo ${v} · ${t.freq[v]}x · atraso ${t.atraso[v]}</span>`
+  ).join('');
+}
+
 // ---------------------------------------------------------------
 // FIXED NUMBERS GRID
 // ---------------------------------------------------------------
@@ -1011,6 +1088,13 @@ function gerarPalpite(repeatQtd, lastDrawSet){
     if(delta < bestDelta){ bestDelta = delta; best = {dezenas, soma, pares, repeated:[...repeatPickedSet], repeatTarget: effectiveRepeat}; }
     if(delta < 0.6) break;
   }
+
+  if(best && g.trevo && analysis.trevo){
+    const tPool = [], tWeights = [];
+    for(let v=g.trevo.min; v<=g.trevo.max; v++){ tPool.push(v); tWeights.push(0.05 + analysis.trevo.score[v]); }
+    best.trevos = weightedSample(tPool, tWeights, g.trevo.qtd).sort((a,b)=>a-b);
+  }
+
   return best;
 }
 
@@ -1063,6 +1147,16 @@ function checkTicketStrategy(t, a, g){
     ok: scoreOk,
     detail:`score médio do palpite ${ticketScoreAvg.toFixed(2)} vs média geral ${a.poolAvgScore.toFixed(2)}`
   });
+
+  if(g.trevo && t.trevos && a.trevo){
+    const trevoScoreAvg = avg(t.trevos.map(v=>a.trevo.score[v]));
+    const trevoOk = trevoScoreAvg >= a.trevo.poolAvgScore*0.9;
+    checks.push({
+      label:'Trevos priorizados pelo score da estratégia',
+      ok: trevoOk,
+      detail:`score médio dos trevos ${trevoScoreAvg.toFixed(2)} vs média geral ${a.trevo.poolAvgScore.toFixed(2)}`
+    });
+  }
 
   const passed = checks.filter(c=>c.ok).length;
   const pct = Math.round(100*passed/checks.length);
@@ -1121,6 +1215,7 @@ function renderTickets(tickets){
       <div class="tdez">
         ${t.dezenas.map(d=>`<span class="d ${fixedSet.has(d)?'fixed':(repSet.has(d)?'repeated':'')}">${String(d).padStart(g.pad||2,'0')}</span>`).join('')}
       </div>
+      ${t.trevos ? `<div class="tnum" style="margin-bottom:4px;">Trevos</div><div class="tdez">${t.trevos.map(tv=>`<span class="d trevo">${tv}</span>`).join('')}</div>` : ''}
       <div class="meta">
         <span>soma: ${t.soma}</span>
         <span>pares: ${t.pares}/${g.qtd}</span>
@@ -1206,6 +1301,7 @@ function renderResultCard(key, info, errMsg){
       <span class="badge ${info.acumulado ? 'acum':'premiado'}">${info.acumulado ? 'Acumulou' : 'Teve ganhador'}</span>
     </div>
     ${dezenasHtml}
+    ${info.trevos ? `<div class="rc-sorteio-lbl">Trevos</div><div class="rc-dezenas">${info.trevos.map(tv=>`<span class="d" style="background:#2F7D4F;color:#fff;">${tv}</span>`).join('')}</div>` : ''}
     ${info.descFaixa ? `<div class="rc-sorteio-lbl">${info.descFaixa}: ${info.ganhadores ?? 0} ganhador(es)${premioFaixa && !info.acumulado ? ' · '+premioFaixa+' cada':''}</div>` : ''}
     <div class="rc-prize">
       <div class="lbl">Estimativa próximo concurso${info.proxConcurso ? ' ('+info.proxConcurso+')':''}</div>
@@ -1298,6 +1394,7 @@ async function salvarPalpitesAtual(){
     tickets: tickets.map(t=>({
       dezenas: t.dezenas, soma: t.soma, pares: t.pares,
       repeated: t.repeated||[], repeatTarget: t.repeatTarget||0,
+      trevos: t.trevos || null,
       checkin: t.checkin || null,
       resultado: null
     })),
@@ -1336,8 +1433,12 @@ async function renderSalvosTab(){
         <div class="std">
           ${t.dezenas.map(d=>`<span class="d ${oficiais && oficiais.has(d) ? 'hit':''}">${String(d).padStart(g.pad||2,'0')}</span>`).join('')}
         </div>
+        ${t.trevos ? `<div class="std">${t.trevos.map(tv=>{
+          const hit = t.resultado && t.resultado.trevoOficiais && t.resultado.trevoOficiais.includes(tv);
+          return `<span class="d trevo ${hit?'hit':''}">${tv}</span>`;
+        }).join('')}</div>` : ''}
         <div class="adherence">${t.checkin ? t.checkin.pct+'% aderente à estratégia' : ''}</div>
-        ${t.resultado ? `<div class="acertos">${t.resultado.acertos} acerto(s) no concurso ${t.resultado.concurso}</div>` : ''}
+        ${t.resultado ? `<div class="acertos">${t.resultado.acertos} acerto(s)${t.resultado.trevoAcertos!==null && t.resultado.trevoAcertos!==undefined ? ' · '+t.resultado.trevoAcertos+' trevo(s)' : ''} no concurso ${t.resultado.concurso}</div>` : ''}
       </div>`;
     }).join('');
 
@@ -1378,10 +1479,12 @@ async function conferirBatch(batchId){
     const sorteios = extractDezenas(data, g);
     if(!sorteios || !sorteios.length) throw new Error('resultado vazio');
     const oficial = sorteios[0];
+    const oficialTrevos = g.trevo ? extractTrevos(data, g) : null;
 
     batch.tickets.forEach(t=>{
       const acertos = t.dezenas.filter(d=>oficial.includes(d)).length;
-      t.resultado = {concurso:num, dezenasOficiais:oficial, acertos};
+      const trevoAcertos = (g.trevo && t.trevos && oficialTrevos) ? t.trevos.filter(tv=>oficialTrevos.includes(tv)).length : null;
+      t.resultado = {concurso:num, dezenasOficiais:oficial, acertos, trevoOficiais:oficialTrevos, trevoAcertos};
     });
     batch.conferido = true;
     batch.concursoConferido = num;
@@ -1409,7 +1512,7 @@ async function excluirBatch(batchId){
 // INIT
 // ---------------------------------------------------------------
 el('btnBuscar').onclick = buscarConcursos;
-el('btnLimpar').onclick = ()=>{ draws=[]; lastKnownConcurso=null; el('analysisPanel').style.display='none'; el('palpitesPanel').style.display='none'; setStatus(''); };
+el('btnLimpar').onclick = ()=>{ draws=[]; trevoDraws=[]; lastKnownConcurso=null; el('analysisPanel').style.display='none'; el('palpitesPanel').style.display='none'; setStatus(''); };
 el('btnImportar').onclick = importarManual;
 el('btnGerar').onclick = gerarPalpites;
 el('btnSalvarPrefs').onclick = savePrefs;
