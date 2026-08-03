@@ -477,6 +477,7 @@
       <button class="ghost" id="btnSalvarPrefs">Salvar dezenas fixas</button>
     </div>
     <div class="fix-count" id="repeteInfo"></div>
+    <div class="fix-count" id="fixedInLastInfo" style="color:var(--teal);"></div>
 
     <div class="tickets" id="tickets"></div>
     <div class="row" style="margin-top:14px;">
@@ -888,8 +889,9 @@ function onDataReady(){
   if(draws.length){
     const last = [...draws[0]].sort((a,b)=>a-b);
     const lastTrevos = (g.trevo && trevoDraws[0]) ? ` · trevos: ${[...trevoDraws[0]].sort((a,b)=>a-b).join(', ')}` : '';
-    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}${lastTrevos}. Máximo pra repetir: ${Math.min(g.qtd-1, last.length)}.`;
-    el('qtdRepete').max = Math.min(g.qtd-1, last.length);
+    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}${lastTrevos}. Máximo pra repetir: ${Math.min(g.qtd, last.length)}.`;
+    el('qtdRepete').max = Math.min(g.qtd, last.length);
+    atualizarFixedInLastInfo();
   }
 }
 
@@ -1015,6 +1017,17 @@ function renderTrevoBlock(){
 // ---------------------------------------------------------------
 // FIXED NUMBERS GRID
 // ---------------------------------------------------------------
+function atualizarFixedInLastInfo(){
+  const g = LOTERIAS[currentGame];
+  const info = el('fixedInLastInfo');
+  if(!draws.length || !fixedSet.size){ info.textContent = ''; return; }
+  const lastDrawSet = new Set(draws[0]);
+  const overlap = [...fixedSet].filter(v=>lastDrawSet.has(v));
+  info.textContent = overlap.length
+    ? `${overlap.length} das suas dezenas fixas (${overlap.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}) já fazem parte do último concurso — elas contam pra meta de repetição que você definir abaixo.`
+    : '';
+}
+
 function renderFixGrid(){
   const g = LOTERIAS[currentGame];
   const grid = el('fixGrid');
@@ -1031,6 +1044,7 @@ function renderFixGrid(){
       }
       renderFixGrid();
       renderBallGrid();
+      atualizarFixedInLastInfo();
     };
     grid.appendChild(cell);
   }
@@ -1060,9 +1074,13 @@ function gerarPalpite(repeatQtd, lastDrawSet){
   const fixed = [...fixedSet];
   const need = g.qtd - fixed.length;
 
-  // pool elegível pra repetição: dezenas do último concurso que ainda não estão fixadas
+  // dezenas fixas que já fazem parte do último concurso contam pra meta de repetição
+  const fixedInLast = fixed.filter(v=>lastDrawSet.has(v));
+  const remainingTarget = Math.max(0, repeatQtd - fixedInLast.length);
+
+  // pool elegível pra repetição adicional (sorteada): dezenas do último concurso ainda não fixadas
   const repeatPool = [...lastDrawSet].filter(v=>!fixedSet.has(v));
-  const effectiveRepeat = Math.min(repeatQtd, need, repeatPool.length);
+  const effectiveRepeat = Math.min(remainingTarget, need, repeatPool.length);
 
   let best = null, bestDelta = Infinity;
   for(let attempt=0; attempt<25; attempt++){
@@ -1073,19 +1091,34 @@ function gerarPalpite(repeatQtd, lastDrawSet){
     const restNeed = need - repeatPicked.length;
     const pool = [], weights = [];
     for(let v=g.min; v<=g.max; v++){
-      if(fixedSet.has(v) || repeatPickedSet.has(v)) continue;
+      // exclui fixas, as já escolhidas pra repetir, E o restante do último concurso —
+      // senão o sorteio aleatório pode "vazar" outras dezenas do último concurso por acaso,
+      // passando da quantidade de repetição que você definiu.
+      if(fixedSet.has(v) || repeatPickedSet.has(v) || lastDrawSet.has(v)) continue;
       pool.push(v);
       weights.push(0.05 + analysis.score[v]); // epsilon avoids zero weight
     }
     const restPicked = weightedSample(pool, weights, restNeed);
 
+    // salvaguarda: em loterias com poucos números possíveis, excluir o último concurso
+    // inteiro pode não deixar candidatos suficientes. Nesse caso raro, completa com o
+    // restante do último concurso (fora do que já foi escolhido) pra não gerar palpite incompleto.
+    if(restPicked.length < restNeed){
+      const faltam = restNeed - restPicked.length;
+      const extraPool = [...lastDrawSet].filter(v=>!fixedSet.has(v) && !repeatPickedSet.has(v) && !restPicked.includes(v));
+      const extraWeights = extraPool.map(v=>0.05 + analysis.score[v]);
+      restPicked.push(...weightedSample(extraPool, extraWeights, faltam));
+    }
+
     const dezenas = [...fixed, ...repeatPicked, ...restPicked].sort((a,b)=>a-b);
+    // repetição total = qualquer dezena do palpite (fixa ou não) que também está no último concurso
+    const actualRepeated = dezenas.filter(v=>lastDrawSet.has(v));
     const soma = dezenas.reduce((a,b)=>a+b,0);
     const pares = dezenas.filter(x=>x%2===0).length;
     const somaDelta = Math.abs(soma - analysis.somaAvg)/(analysis.somaStd||1);
     const paresDelta = Math.abs(pares - analysis.paresAvg);
     const delta = somaDelta + paresDelta*0.5;
-    if(delta < bestDelta){ bestDelta = delta; best = {dezenas, soma, pares, repeated:[...repeatPickedSet], repeatTarget: effectiveRepeat}; }
+    if(delta < bestDelta){ bestDelta = delta; best = {dezenas, soma, pares, repeated:actualRepeated, repeatTarget: repeatQtd, fixedInLast: fixedInLast.length}; }
     if(delta < 0.6) break;
   }
 
@@ -1109,10 +1142,11 @@ function checkTicketStrategy(t, a, g){
 
   const repActual = t.repeated ? t.repeated.length : 0;
   const repTarget = t.repeatTarget ?? 0;
+  const viaFixas = t.fixedInLast || 0;
   checks.push({
     label:`Repetição do último concurso (meta: ${repTarget})`,
     ok: repActual === repTarget,
-    detail:`${repActual} dezena(s) repetida(s)`
+    detail:`${repActual} dezena(s) repetida(s)${viaFixas ? ` (${viaFixas} já vinha(m) das fixas)` : ''}`
   });
 
   const somaLimite = 1.5*(a.somaStd||1);
@@ -1168,13 +1202,20 @@ function gerarPalpites(){
   if(!draws.length){ setStatus('Busque os concursos antes de gerar palpites.', true); return; }
   const qtd = Math.max(1, Math.min(50, parseInt(el('qtdPalpites').value,10) || 5));
   let repeatQtd = Math.max(0, parseInt(el('qtdRepete').value,10) || 0);
-  const maxRepeat = Math.min(g.qtd-1, draws[0].length);
+  const maxRepeat = Math.min(g.qtd, draws[0].length);
   if(repeatQtd > maxRepeat){
     repeatQtd = maxRepeat;
     el('qtdRepete').value = maxRepeat;
     setStatus(`Ajustei a repetição pro máximo possível: ${maxRepeat} dezena(s).`);
   }
   const lastDrawSet = new Set(draws[0]);
+
+  const fixedOverlap = [...fixedSet].filter(v=>lastDrawSet.has(v)).length;
+  if(repeatQtd < fixedOverlap){
+    repeatQtd = fixedOverlap;
+    el('qtdRepete').value = fixedOverlap;
+    setStatus(`Você fixou ${fixedOverlap} dezena(s) que já fazem parte do último concurso — elas contam automaticamente, então ajustei a meta de repetição pro mínimo possível: ${fixedOverlap}.`);
+  }
 
   const seen = new Set();
   const tickets = [];
