@@ -519,16 +519,19 @@
 // CONFIG
 // ---------------------------------------------------------------
 const LOTERIAS = {
-  megasena:  {nome:'Mega-Sena',   slug:'megasena',  qtd:6,  min:1, max:60, cols:10},
-  lotofacil: {nome:'Lotofácil',   slug:'lotofacil', qtd:15, min:1, max:25, cols:5},
-  quina:     {nome:'Quina',       slug:'quina',     qtd:5,  min:1, max:80, cols:10},
-  lotomania: {nome:'Lotomania',   slug:'lotomania', qtd:20, min:0, max:99, cols:10, pad:2},
-  timemania: {nome:'Timemania',   slug:'timemania', qtd:7,  min:1, max:80, cols:10},
-  diadesorte:{nome:'Dia de Sorte',slug:'diadesorte',qtd:7,  min:1, max:31, cols:7},
-  supersete: {nome:'Super Sete',  slug:'supersete',  qtd:7,  min:0, max:9,  cols:10, columnsGame:true},
-  duplasena: {nome:'Dupla-Sena',  slug:'duplasena', qtd:6,  min:1, max:50, cols:10, doubleDraw:true},
-  maismilionaria: {nome:'+Milionária', slug:'maismilionaria', qtd:6, min:1, max:50, cols:10, trevo:{qtd:2, min:1, max:6}}
+  megasena:  {nome:'Mega-Sena',   slug:'megasena',  qtd:6,  apostaQtd:6,  min:1, max:60, cols:10},
+  lotofacil: {nome:'Lotofácil',   slug:'lotofacil', qtd:15, apostaQtd:15, min:1, max:25, cols:5},
+  quina:     {nome:'Quina',       slug:'quina',     qtd:5,  apostaQtd:5,  min:1, max:80, cols:10},
+  lotomania: {nome:'Lotomania',   slug:'lotomania', qtd:20, apostaQtd:50, min:0, max:99, cols:10, pad:2},
+  timemania: {nome:'Timemania',   slug:'timemania', qtd:7,  apostaQtd:10, min:1, max:80, cols:10},
+  diadesorte:{nome:'Dia de Sorte',slug:'diadesorte',qtd:7,  apostaQtd:7,  min:1, max:31, cols:7},
+  supersete: {nome:'Super Sete',  slug:'supersete',  qtd:7, apostaQtd:7,  min:0, max:9,  cols:10, columnsGame:true},
+  duplasena: {nome:'Dupla-Sena',  slug:'duplasena', qtd:6,  apostaQtd:6,  min:1, max:50, cols:10, doubleDraw:true},
+  maismilionaria: {nome:'+Milionária', slug:'maismilionaria', qtd:6, apostaQtd:6, min:1, max:50, cols:10, trevo:{qtd:2, min:1, max:6}}
 };
+// qtd = quantas dezenas o sorteio oficial revela (usado nas estatísticas do concurso)
+// apostaQtd = quantas dezenas você escolhe na sua aposta/palpite (igual a qtd na maioria dos jogos,
+// mas maior na Lotomania — escolhe 50 pra acertar 20 — e na Timemania — escolhe 10 pra acertar 7)
 
 let currentGame = 'megasena';
 let draws = []; // array of arrays of numbers (sorted), most recent first
@@ -549,7 +552,10 @@ function renderGameSelector(){
   Object.entries(LOTERIAS).forEach(([key,g])=>{
     const b = document.createElement('button');
     b.className = 'game-btn' + (key===currentGame ? ' active':'');
-    b.innerHTML = `<div class="nm">${g.nome}</div><div class="sub">${g.qtd} dezenas · ${String(g.min).padStart(g.pad||1,'0')}–${g.max}</div>`;
+    const subTxt = g.apostaQtd===g.qtd
+      ? `${g.qtd} dezenas · ${String(g.min).padStart(g.pad||1,'0')}–${g.max}`
+      : `aposte ${g.apostaQtd}, acerte ${g.qtd} · ${String(g.min).padStart(g.pad||1,'0')}–${g.max}`;
+    b.innerHTML = `<div class="nm">${g.nome}</div><div class="sub">${subTxt}</div>`;
     b.onclick = ()=>{ selectGame(key); };
     wrap.appendChild(b);
   });
@@ -853,6 +859,17 @@ function analyze(){
 
   analysis = {n, freq, atraso, score, somaAvg, somaStd, paresAvg, consecAvg, somas, pares, ciclo, repeatAvg, lastRepeat, poolAvgScore: avg(Object.values(score))};
 
+  // A Lotomania e a Timemania têm aposta maior que o sorteio (ex: aposta 50 dezenas pra
+  // acertar 20 na Lotomania). Nesses casos, soma/pares/consecutividade do sorteio não servem
+  // de referência direta pro tamanho da aposta — escalamos proporcionalmente como aproximação.
+  const apostaQtd = g.apostaQtd || g.qtd;
+  const scale = apostaQtd / (g.qtd || 1);
+  analysis.apostaQtd = apostaQtd;
+  analysis.apostaSomaAvg = somaAvg * scale;
+  analysis.apostaSomaStd = somaStd * scale;
+  analysis.apostaParesAvg = paresAvg * scale;
+  analysis.apostaConsecAvg = consecAvg * scale;
+
   // ---- trevos (+Milionária) ----
   if(g.trevo){
     const tFreq = {}, tLastSeen = {};
@@ -889,8 +906,8 @@ function onDataReady(){
   if(draws.length){
     const last = [...draws[0]].sort((a,b)=>a-b);
     const lastTrevos = (g.trevo && trevoDraws[0]) ? ` · trevos: ${[...trevoDraws[0]].sort((a,b)=>a-b).join(', ')}` : '';
-    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}${lastTrevos}. Máximo pra repetir: ${Math.min(g.qtd, last.length)}.`;
-    el('qtdRepete').max = Math.min(g.qtd, last.length);
+    el('repeteInfo').textContent = `Último resultado: ${last.map(v=>String(v).padStart(g.pad||2,'0')).join(', ')}${lastTrevos}. Máximo pra repetir: ${Math.min(g.apostaQtd, last.length)}.`;
+    el('qtdRepete').max = Math.min(g.apostaQtd, last.length);
     atualizarFixedInLastInfo();
   }
 }
@@ -1039,7 +1056,7 @@ function renderFixGrid(){
     cell.onclick = ()=>{
       if(fixedSet.has(v)) fixedSet.delete(v);
       else{
-        if(fixedSet.size >= g.qtd-1){ setStatus(`Máximo de dezenas fixas para ${g.nome}: ${g.qtd-1} (precisa sobrar ao menos 1 pra sortear).`, true); return; }
+        if(fixedSet.size >= g.apostaQtd-1){ setStatus(`Máximo de dezenas fixas para ${g.nome}: ${g.apostaQtd-1} (precisa sobrar ao menos 1 pra sortear).`, true); return; }
         fixedSet.add(v);
       }
       renderFixGrid();
@@ -1048,7 +1065,7 @@ function renderFixGrid(){
     };
     grid.appendChild(cell);
   }
-  el('fixCount').textContent = `${fixedSet.size} dezena(s) fixada(s) de ${g.qtd} por jogo.`;
+  el('fixCount').textContent = `${fixedSet.size} dezena(s) fixada(s) de ${g.apostaQtd} por jogo.`;
 }
 
 // ---------------------------------------------------------------
@@ -1072,7 +1089,7 @@ function weightedSample(pool, weights, k){
 function gerarPalpite(repeatQtd, lastDrawSet){
   const g = LOTERIAS[currentGame];
   const fixed = [...fixedSet];
-  const need = g.qtd - fixed.length;
+  const need = analysis.apostaQtd - fixed.length;
 
   // dezenas fixas que já fazem parte do último concurso contam pra meta de repetição
   const fixedInLast = fixed.filter(v=>lastDrawSet.has(v));
@@ -1115,8 +1132,8 @@ function gerarPalpite(repeatQtd, lastDrawSet){
     const actualRepeated = dezenas.filter(v=>lastDrawSet.has(v));
     const soma = dezenas.reduce((a,b)=>a+b,0);
     const pares = dezenas.filter(x=>x%2===0).length;
-    const somaDelta = Math.abs(soma - analysis.somaAvg)/(analysis.somaStd||1);
-    const paresDelta = Math.abs(pares - analysis.paresAvg);
+    const somaDelta = Math.abs(soma - analysis.apostaSomaAvg)/(analysis.apostaSomaStd||1);
+    const paresDelta = Math.abs(pares - analysis.apostaParesAvg);
     const delta = somaDelta + paresDelta*0.5;
     if(delta < bestDelta){ bestDelta = delta; best = {dezenas, soma, pares, repeated:actualRepeated, repeatTarget: repeatQtd, fixedInLast: fixedInLast.length}; }
     if(delta < 0.6) break;
@@ -1149,24 +1166,24 @@ function checkTicketStrategy(t, a, g){
     detail:`${repActual} dezena(s) repetida(s)${viaFixas ? ` (${viaFixas} já vinha(m) das fixas)` : ''}`
   });
 
-  const somaLimite = 1.5*(a.somaStd||1);
-  const somaOk = Math.abs(t.soma - a.somaAvg) <= somaLimite;
+  const somaLimite = 1.5*(a.apostaSomaStd||1);
+  const somaOk = Math.abs(t.soma - a.apostaSomaAvg) <= somaLimite;
   checks.push({
     label:'Soma dentro do padrão histórico',
     ok: somaOk,
-    detail:`soma ${t.soma} · faixa esperada ${(a.somaAvg-somaLimite).toFixed(0)}–${(a.somaAvg+somaLimite).toFixed(0)}`
+    detail:`soma ${t.soma} · faixa esperada ${(a.apostaSomaAvg-somaLimite).toFixed(0)}–${(a.apostaSomaAvg+somaLimite).toFixed(0)}`
   });
 
-  const paresOk = Math.abs(t.pares - a.paresAvg) <= 2;
+  const paresOk = Math.abs(t.pares - a.apostaParesAvg) <= 2;
   checks.push({
     label:'Par/ímpar equilibrado',
     ok: paresOk,
-    detail:`${t.pares} pares · média histórica ${a.paresAvg.toFixed(1)}`
+    detail:`${t.pares} pares · média esperada ${a.apostaParesAvg.toFixed(1)}`
   });
 
   let consecCount = 0;
   for(let i=1;i<t.dezenas.length;i++){ if(t.dezenas[i]-t.dezenas[i-1]===1) consecCount++; }
-  const consecLimite = Math.ceil(a.consecAvg)+1;
+  const consecLimite = Math.ceil(a.apostaConsecAvg)+1;
   const consecOk = consecCount <= consecLimite;
   checks.push({
     label:'Consecutividade dentro do padrão',
@@ -1202,7 +1219,7 @@ function gerarPalpites(){
   if(!draws.length){ setStatus('Busque os concursos antes de gerar palpites.', true); return; }
   const qtd = Math.max(1, Math.min(50, parseInt(el('qtdPalpites').value,10) || 5));
   let repeatQtd = Math.max(0, parseInt(el('qtdRepete').value,10) || 0);
-  const maxRepeat = Math.min(g.qtd, draws[0].length);
+  const maxRepeat = Math.min(g.apostaQtd, draws[0].length);
   if(repeatQtd > maxRepeat){
     repeatQtd = maxRepeat;
     el('qtdRepete').value = maxRepeat;
@@ -1259,7 +1276,7 @@ function renderTickets(tickets){
       ${t.trevos ? `<div class="tnum" style="margin-bottom:4px;">Trevos</div><div class="tdez">${t.trevos.map(tv=>`<span class="d trevo">${tv}</span>`).join('')}</div>` : ''}
       <div class="meta">
         <span>soma: ${t.soma}</span>
-        <span>pares: ${t.pares}/${g.qtd}</span>
+        <span>pares: ${t.pares}/${g.apostaQtd}</span>
         ${t.repeated && t.repeated.length ? `<span>repetidas: ${t.repeated.length}</span>` : ''}
       </div>
       ${checklistHtml}
